@@ -10,8 +10,9 @@ const TIME_RADIUS = 2;
 const FREQUENCY_RADIUS = 2;
 const MIN_RELATIVE_POWER = 0.01;
 
-const hannWindow = Float64Array.from({ length: FFT_SIZE }, (_, index) =>
-  0.5 * (1 - Math.cos((2 * Math.PI * index) / (FFT_SIZE - 1))),
+const hannWindow = Float64Array.from(
+  { length: FFT_SIZE },
+  (_, index) => 0.5 * (1 - Math.cos((2 * Math.PI * index) / (FFT_SIZE - 1))),
 );
 
 export type Spectrogram = {
@@ -38,7 +39,8 @@ export function createSpectrogram(audio: AudioSignal): Spectrogram {
     offset += HOP_SIZE
   ) {
     for (let index = 0; index < FFT_SIZE; index++) {
-      windowedSamples[index] = audio.samples[offset + index] * hannWindow[index];
+      windowedSamples[index] =
+        audio.samples[offset + index] * hannWindow[index];
     }
 
     fft.realTransform(spectrum, windowedSamples);

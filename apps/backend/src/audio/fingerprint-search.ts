@@ -45,7 +45,8 @@ export function rankFingerprintMatches(
 
     for (const { trackId, anchorFrame } of occurrences) {
       const offsetFrame = anchorFrame - fingerprint.anchorFrame;
-      const votesByOffset = votesByTrack.get(trackId) ?? new Map<number, number>();
+      const votesByOffset =
+        votesByTrack.get(trackId) ?? new Map<number, number>();
       const score = (votesByOffset.get(offsetFrame) ?? 0) + 1;
 
       votesByOffset.set(offsetFrame, score);

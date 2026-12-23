@@ -44,7 +44,7 @@ export type AudioSignal = {
 function decodeWav(bytes: Uint8Array): AudioSignal {
   const wav = new wavefile.WaveFile(bytes);
   const { numChannels, sampleRate } = wavFormatSchema.parse(wav.fmt);
-  
+
   const { chunkSize, samples: sampleBytes } = wavDataSchema.parse(wav.data);
   const bytesPerFrame = numChannels * (PCM_BITS_PER_SAMPLE / BITS_PER_BYTE);
 
@@ -67,9 +67,10 @@ function decodeWav(bytes: Uint8Array): AudioSignal {
     const offset = frame * numChannels;
     const firstChannelSample = pcm[offset];
 
-    const amplitude = numChannels === MONO_CHANNEL_COUNT
-      ? firstChannelSample
-      : (firstChannelSample + pcm[offset + 1]) / numChannels;
+    const amplitude =
+      numChannels === MONO_CHANNEL_COUNT
+        ? firstChannelSample
+        : (firstChannelSample + pcm[offset + 1]) / numChannels;
 
     samples[frame] = amplitude / PCM_AMPLITUDE_SCALE;
   }
