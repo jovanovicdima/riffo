@@ -9,3 +9,7 @@ const databasePath = fileURLToPath(
 const adapter = new PrismaBetterSqlite3({ url: databasePath });
 
 export const prisma = new PrismaClient({ adapter });
+
+export function disconnectDatabase(): Promise<void> {
+  return prisma.$disconnect();
+}
