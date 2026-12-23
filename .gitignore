@@ -3,3 +3,5 @@ dist/
 *.tsbuildinfo
 .env
 .env.local
+/apps/backend/prisma/riffo.sqlite*
+/apps/backend/src/generated/prisma/

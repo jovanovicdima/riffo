@@ -1,0 +1,31 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Track {
+  id           String        @id @default(uuid())
+  title        String
+  artist       String?
+  fingerprints Fingerprint[]
+
+  @@map("tracks")
+}
+
+model Fingerprint {
+  id          String @id @default(uuid())
+  trackId     String @map("track_id")
+  key         String
+  anchorFrame Int    @map("anchor_frame")
+  track       Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([trackId, key, anchorFrame])
+  @@index([key], map: "fingerprints_key_idx")
+  @@map("fingerprints")
+}
