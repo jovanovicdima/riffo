@@ -7,7 +7,7 @@ const MONO_CHANNEL_COUNT = 1;
 const STEREO_CHANNEL_COUNT = 2;
 const PCM_AMPLITUDE_SCALE = 2 ** (PCM_BITS_PER_SAMPLE - 1);
 
-const TARGET_SAMPLE_RATE = 16_000;
+export const TARGET_SAMPLE_RATE = 16_000;
 const FLOAT_WAV_BIT_DEPTH = '32f';
 const BITS_PER_BYTE = 8;
 
@@ -103,4 +103,19 @@ export function prepareAudio(bytes: Uint8Array): AudioSignal {
   }
 
   return { samples, sampleRate: TARGET_SAMPLE_RATE };
+}
+
+export function decodeMonoPcm16(bytes: Uint8Array): Float32Array {
+  const bytesPerSample = PCM_BITS_PER_SAMPLE / BITS_PER_BYTE;
+  if (bytes.byteLength === 0 || bytes.byteLength % bytesPerSample !== 0) {
+    throw new Error('Expected complete 16-bit PCM samples.');
+  }
+
+  const input = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const samples = new Float32Array(bytes.byteLength / bytesPerSample);
+  for (let index = 0; index < samples.length; index++) {
+    samples[index] =
+      input.getInt16(index * bytesPerSample, true) / PCM_AMPLITUDE_SCALE;
+  }
+  return samples;
 }

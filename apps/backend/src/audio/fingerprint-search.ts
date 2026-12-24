@@ -1,4 +1,4 @@
-import type { AudioFingerprint } from './fingerprint.js';
+import type { AudioFingerprint } from './fingerprint.ts';
 
 type FingerprintedTrack = {
   trackId: string;
@@ -12,7 +12,7 @@ type FingerprintOccurrence = {
 
 type FingerprintIndex = Map<string, FingerprintOccurrence[]>;
 
-type TrackMatch = {
+export type TrackMatch = {
   trackId: string;
   offsetFrame: number;
   score: number;
@@ -34,41 +34,61 @@ export function buildFingerprintIndex(
   return index;
 }
 
+type OffsetVotes = { offsetFrame: number; score: number; order: number };
+
+type TrackVotes = {
+  byOffset: Map<number, OffsetVotes>;
+  best: OffsetVotes;
+};
+
+export function createFingerprintMatcher(index: FingerprintIndex) {
+  const votesByTrack = new Map<string, TrackVotes>();
+
+  function addFingerprints(query: readonly AudioFingerprint[]) {
+    for (const fingerprint of query) {
+      for (const { trackId, anchorFrame } of index.get(fingerprint.key) ?? []) {
+        const offsetFrame = anchorFrame - fingerprint.anchorFrame;
+        let track = votesByTrack.get(trackId);
+
+        if (!track) {
+          const first = { offsetFrame, score: 0, order: 0 };
+          track = { byOffset: new Map([[offsetFrame, first]]), best: first };
+          votesByTrack.set(trackId, track);
+        }
+
+        let votes = track.byOffset.get(offsetFrame);
+        if (!votes) {
+          votes = { offsetFrame, score: 0, order: track.byOffset.size };
+          track.byOffset.set(offsetFrame, votes);
+        }
+
+        votes.score++;
+        if (
+          votes.score > track.best.score ||
+          (votes.score === track.best.score && votes.order < track.best.order)
+        ) {
+          track.best = votes;
+        }
+      }
+    }
+  }
+
+  function rank(): TrackMatch[] {
+    return Array.from(votesByTrack, ([trackId, { best }]) => ({
+      trackId,
+      offsetFrame: best.offsetFrame,
+      score: best.score,
+    })).sort((first, second) => second.score - first.score);
+  }
+
+  return { addFingerprints, rank };
+}
+
 export function rankFingerprintMatches(
   index: FingerprintIndex,
   query: readonly AudioFingerprint[],
 ): TrackMatch[] {
-  const votesByTrack = new Map<string, Map<number, number>>();
-
-  for (const fingerprint of query) {
-    const occurrences = index.get(fingerprint.key) ?? [];
-
-    for (const { trackId, anchorFrame } of occurrences) {
-      const offsetFrame = anchorFrame - fingerprint.anchorFrame;
-      const votesByOffset =
-        votesByTrack.get(trackId) ?? new Map<number, number>();
-      const score = (votesByOffset.get(offsetFrame) ?? 0) + 1;
-
-      votesByOffset.set(offsetFrame, score);
-      votesByTrack.set(trackId, votesByOffset);
-    }
-  }
-
-  const matches: TrackMatch[] = [];
-
-  for (const [trackId, votesByOffset] of votesByTrack) {
-    let bestMatch: TrackMatch | undefined;
-
-    for (const [offsetFrame, score] of votesByOffset) {
-      if (!bestMatch || score > bestMatch.score) {
-        bestMatch = { trackId, offsetFrame, score };
-      }
-    }
-
-    if (bestMatch) {
-      matches.push(bestMatch);
-    }
-  }
-
-  return matches.sort((first, second) => second.score - first.score);
+  const matcher = createFingerprintMatcher(index);
+  matcher.addFingerprints(query);
+  return matcher.rank();
 }

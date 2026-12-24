@@ -1,9 +1,13 @@
-import type { AudioSignal } from './prepare-audio.js';
-import { createSpectrogram, findSpectralPeaks } from './spectrogram.js';
+import type { AudioSignal } from './prepare-audio.ts';
+import {
+  createSpectrogram,
+  findSpectralPeaks,
+  type SpectralPeak,
+} from './spectrogram.ts';
 
-const MIN_FRAME_DISTANCE = 3;
-const MAX_FRAME_DISTANCE = 32;
-const MAX_TARGETS_PER_ANCHOR = 5;
+export const MIN_FRAME_DISTANCE = 3;
+export const MAX_FRAME_DISTANCE = 32;
+export const MAX_TARGETS_PER_ANCHOR = 5;
 
 export type AudioFingerprint = {
   key: string;
@@ -34,14 +38,21 @@ export function createFingerprints(audio: AudioSignal): AudioFingerprint[] {
         continue;
       }
 
-      fingerprints.push({
-        key: [anchor.bin, target.bin, frameDistance].join(':'),
-        anchorFrame: anchor.frame,
-      });
+      fingerprints.push(createPeakPairFingerprint(anchor, target));
 
       targetCount++;
     }
   }
 
   return fingerprints;
+}
+
+export function createPeakPairFingerprint(
+  anchor: SpectralPeak,
+  target: SpectralPeak,
+): AudioFingerprint {
+  return {
+    key: [anchor.bin, target.bin, target.frame - anchor.frame].join(':'),
+    anchorFrame: anchor.frame,
+  };
 }

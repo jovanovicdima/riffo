@@ -10,6 +10,7 @@
     "import:track": "npm run build && node dist/scripts/import-track.js"
   },
   "dependencies": {
+    "@fastify/websocket": "11.3.8",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "fastify": "^5.0.0",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/ws": "8.18.2",
     "prisma": "7.10.1"
   }
 }

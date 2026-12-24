@@ -1,12 +1,12 @@
 import FFT from 'fft.js';
-import type { AudioSignal } from './prepare-audio.js';
+import type { AudioSignal } from './prepare-audio.ts';
 
-const FFT_SIZE = 1_024;
-const HOP_SIZE = 256;
+export const FFT_SIZE = 1_024;
+export const HOP_SIZE = 256;
 const FREQUENCY_BIN_COUNT = FFT_SIZE / 2 + 1;
 const COMPONENTS_PER_BIN = 2;
 
-const TIME_RADIUS = 2;
+export const TIME_RADIUS = 2;
 const FREQUENCY_RADIUS = 2;
 const MIN_RELATIVE_POWER = 0.01;
 
@@ -27,26 +27,19 @@ export type SpectralPeak = {
   bin: number;
 };
 
-export function createSpectrogram(audio: AudioSignal): Spectrogram {
+export function createSpectrumCalculator() {
   const fft = new FFT(FFT_SIZE);
   const windowedSamples = new Array<number>(FFT_SIZE).fill(0);
   const spectrum = fft.createComplexArray();
-  const frames: Float32Array[] = [];
 
-  for (
-    let offset = 0;
-    offset + FFT_SIZE <= audio.samples.length;
-    offset += HOP_SIZE
-  ) {
+  return (samples: Float32Array, offset: number): Float32Array => {
     for (let index = 0; index < FFT_SIZE; index++) {
-      windowedSamples[index] =
-        audio.samples[offset + index] * hannWindow[index];
+      windowedSamples[index] = samples[offset + index] * hannWindow[index];
     }
 
     fft.realTransform(spectrum, windowedSamples);
 
     const power = new Float32Array(FREQUENCY_BIN_COUNT);
-
     for (let bin = 0; bin < power.length; bin++) {
       const index = bin * COMPONENTS_PER_BIN;
       const real = spectrum[index];
@@ -55,7 +48,20 @@ export function createSpectrogram(audio: AudioSignal): Spectrogram {
       power[bin] = real * real + imaginary * imaginary;
     }
 
-    frames.push(power);
+    return power;
+  };
+}
+
+export function createSpectrogram(audio: AudioSignal): Spectrogram {
+  const calculateSpectrum = createSpectrumCalculator();
+  const frames: Float32Array[] = [];
+
+  for (
+    let offset = 0;
+    offset + FFT_SIZE <= audio.samples.length;
+    offset += HOP_SIZE
+  ) {
+    frames.push(calculateSpectrum(audio.samples, offset));
   }
 
   return {
@@ -96,29 +102,34 @@ function isLocalPeak(
   return true;
 }
 
-export function findSpectralPeaks({ frames }: Spectrogram): SpectralPeak[] {
-  const peaks: SpectralPeak[] = [];
+export function findSpectralPeakBins(
+  frames: Spectrogram['frames'],
+  frame: number,
+): number[] {
+  const spectrum = frames[frame];
+  const maxPower = Math.max(...spectrum);
+  if (maxPower === 0) return [];
 
-  for (let frame = TIME_RADIUS; frame + TIME_RADIUS < frames.length; frame++) {
-    const spectrum = frames[frame];
-    const maxPower = Math.max(...spectrum);
-
-    if (maxPower === 0) {
-      continue;
-    }
-
-    const minPower = maxPower * MIN_RELATIVE_POWER;
-
-    for (
-      let bin = FREQUENCY_RADIUS;
-      bin + FREQUENCY_RADIUS < spectrum.length;
-      bin++
-    ) {
-      if (spectrum[bin] >= minPower && isLocalPeak(frames, frame, bin)) {
-        peaks.push({ frame, bin });
-      }
+  const minPower = maxPower * MIN_RELATIVE_POWER;
+  const bins: number[] = [];
+  for (
+    let bin = FREQUENCY_RADIUS;
+    bin + FREQUENCY_RADIUS < spectrum.length;
+    bin++
+  ) {
+    if (spectrum[bin] >= minPower && isLocalPeak(frames, frame, bin)) {
+      bins.push(bin);
     }
   }
+  return bins;
+}
 
+export function findSpectralPeaks({ frames }: Spectrogram): SpectralPeak[] {
+  const peaks: SpectralPeak[] = [];
+  for (let frame = TIME_RADIUS; frame + TIME_RADIUS < frames.length; frame++) {
+    for (const bin of findSpectralPeakBins(frames, frame)) {
+      peaks.push({ frame, bin });
+    }
+  }
   return peaks;
 }
