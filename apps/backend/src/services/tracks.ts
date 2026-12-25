@@ -12,7 +12,7 @@ import {
 import { HOP_SIZE } from '../audio/spectrogram.ts';
 import { prisma } from '../prisma/client.ts';
 
-const MIN_MATCH_SCORE = 700;
+const MIN_MATCH_SCORE = 400;
 
 type ImportTrackInput = {
   wavBytes: Uint8Array;
